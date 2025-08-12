@@ -1,6 +1,7 @@
 import sqlite3
 
 from ..configs import DB_PATH
+
 from .user import User
 from .exceptions import UserExistenceException
 from .exceptions import LinkExistenceException
@@ -11,17 +12,18 @@ class UsersDB:
             self,
             path: str = DB_PATH
     ) -> None:
-        self.connection = sqlite3.connect(path)
-        self.cursor = self.connection.cursor()
+        self.__connection = sqlite3.connect(path)
+        self.__cursor = self.__connection.cursor()
 
-        self.cursor.execute("""
+        self.__cursor.execute("""
         CREATE TABLE IF NOT EXISTS Users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             telegram_id INTEGER NOT NULL,
             full_name STRING NOT NULL,
             link STRING NOT NULL
         )
         """)
-        self.connection.commit()
+        self.__connection.commit()
 
     def add_user(
             self,
@@ -32,7 +34,7 @@ class UsersDB:
         if self.does_link_exist(user.link):
             raise LinkExistenceException(f"link {user.link} already exists")
 
-        self.cursor.execute("""
+        self.__cursor.execute("""
         INSERT INTO Users (
             telegram_id,
             full_name,
@@ -43,7 +45,7 @@ class UsersDB:
             ?
         )
         """, user())
-        self.connection.commit()
+        self.__connection.commit()
 
     def get_user_by_link(
             self,
@@ -52,12 +54,12 @@ class UsersDB:
         if not self.does_link_exist(link):
             raise LinkExistenceException(f"{link} link doesn't exist")
 
-        self.cursor.execute("""
+        self.__cursor.execute("""
         SELECT *
         FROM Users
         WHERE link = ?
         """, (link,))
-        telegram_id, full_name, _ = self.cursor.fetchone()
+        _, telegram_id, full_name, _ = self.__cursor.fetchone()
 
         return User(
             telegram_id=telegram_id,
@@ -69,34 +71,37 @@ class UsersDB:
             self,
             telegram_id: int
     ) -> str:
-        self.cursor.execute("""
+        self.__cursor.execute("""
         SELECT link
         FROM Users
         WHERE telegram_id = ?
         """, (telegram_id,))
 
-        return self.cursor.fetchone()[0]
+        return self.__cursor.fetchone()[0]
 
     def does_user_exist(
             self,
             telegram_id: int
     ) -> bool:
-        self.cursor.execute("""
+        self.__cursor.execute("""
         SELECT telegram_id
         FROM Users
         WHERE telegram_id = ?
         """, (telegram_id,))
 
-        return bool(self.cursor.fetchone())
+        return bool(self.__cursor.fetchone())
 
     def does_link_exist(
             self,
             link: str
     ) -> bool:
-        self.cursor.execute("""
+        self.__cursor.execute("""
         SELECT link
         FROM Users
         WHERE link = ?
         """, (link,))
 
-        return bool(self.cursor.fetchone())
+        return bool(self.__cursor.fetchone())
+
+    def close(self) -> None:
+        self.__connection.close()
